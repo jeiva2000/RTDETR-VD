@@ -2308,6 +2308,12 @@ def main() -> None:
     parser.add_argument("--no-history", action="store_false", dest="use_history")
     parser.add_argument("--no-test", action="store_false", dest="run_test")
     parser.add_argument("--no-trackeval", action="store_false", dest="run_trackeval")
+    parser.add_argument(
+        "--eval-ckpt",
+        default=None,
+        help="Evaluate this tracker checkpoint (.pt) on the test split without training. "
+        "Only test_damages.npy is needed (train/val caches are not loaded).",
+    )
     parser.add_argument("--seq-len", type=int, default=240)
     parser.add_argument("--stride", type=int, default=240)
     parser.add_argument("--test-seq-len", type=int, default=100000)
@@ -2383,27 +2389,29 @@ def main() -> None:
     test_seq_len = args.test_seq_len
 
     train_random_skip_max = args.train_random_skip_max if args.train_random_skip_max > 1 else None
-    train_ds = MOTSeqDataset(
-        train_npy_path,
-        seq_len=seq_len,
-        stride=stride,
-        random_skip_max=train_random_skip_max,
-    )
-    train_dl = DataLoader(
-        train_ds,
-        batch_size=1,
-        shuffle=True,
-        num_workers=0,
-        collate_fn=lambda x: x[0],
-    )
-    val_ds = MOTSeqDataset(val_npy_path, seq_len=seq_len, stride=stride)
-    val_dl = DataLoader(
-        val_ds,
-        batch_size=1,
-        shuffle=False,
-        num_workers=0,
-        collate_fn=lambda x: x[0],
-    )
+    train_dl = val_dl = None  # not needed with --eval-ckpt
+    if not args.eval_ckpt:
+        train_ds = MOTSeqDataset(
+            train_npy_path,
+            seq_len=seq_len,
+            stride=stride,
+            random_skip_max=train_random_skip_max,
+        )
+        train_dl = DataLoader(
+            train_ds,
+            batch_size=1,
+            shuffle=True,
+            num_workers=0,
+            collate_fn=lambda x: x[0],
+        )
+        val_ds = MOTSeqDataset(val_npy_path, seq_len=seq_len, stride=stride)
+        val_dl = DataLoader(
+            val_ds,
+            batch_size=1,
+            shuffle=False,
+            num_workers=0,
+            collate_fn=lambda x: x[0],
+        )
 
     use_cross_attn = args.use_cross_attn
     use_cross_attn_mask = args.use_cross_attn_mask
@@ -2412,8 +2420,8 @@ def main() -> None:
     emb_dim = args.emb_dim
     margin = args.margin
     max_hist_items = 6000
-    epochs = 100
-    run_test = args.run_test if hasattr(args, "run_test") else True
+    epochs = 0 if args.eval_ckpt else 100
+    run_test =args.run_test if hasattr(args, "run_test") else True
     test_match_threshold = 1.0
     test_score_threshold = 0.6
     test_viz_out_path = "test_viz/test_seq.mp4"
@@ -2810,6 +2818,29 @@ def main() -> None:
             if no_improve >= es_patience:
                 print(f"[EarlyStop] No improvement in {es_patience} epochs. Best={best_val_loss:.4f}")
                 break
+
+    if args.eval_ckpt:
+        if test_ds is None:
+            raise SystemExit("--eval-ckpt needs the test split (do not pass --no-test).")
+        model.load_state_dict(torch.load(args.eval_ckpt, map_location=device))
+        print(f"[eval-ckpt] loaded {args.eval_ckpt}")
+        export_test_predictions_mot(
+            model,
+            test_ds,
+            test_preds_dir,
+            match_threshold=test_match_threshold,
+            score_threshold=test_score_threshold,
+            use_cross_attn=use_cross_attn,
+            use_cross_attn_mask=use_cross_attn_mask,
+            use_coord_time_embeds=use_coord_time_embeds,
+            use_ema_updates=test_use_ema_updates,
+            ema_momentum=test_ema_momentum,
+            use_normalized_dists=test_use_normalized_dists,
+            test_max_frames=test_max_frames,
+            test_track_max_age=test_track_max_age,
+            test_min_track_len=test_min_track_len,
+            use_history=use_history,
+        )
 
     # no save of last checkpoint to avoid disk usage
     if run_test and test_dl is not None and test_emit_videos:

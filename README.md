@@ -84,6 +84,14 @@ python train_tracker.py --use-coord-time-embeds --use-cross-attn --emb-dim 128 \
     --triple-seed-train --triple-seeds 11 22 33
 ```
 
+To evaluate a trained tracker checkpoint without training, only `test_damages.npy` is needed (not the train/val caches). Use the same flags the checkpoint was trained with:
+
+```bash
+python train_tracker.py --eval-ckpt checkpoints/mlp_queries_triplet_best.pt \
+    --use-coord-time-embeds --use-cross-attn --use-cross-attn-mask --emb-dim 128 \
+    --margin 3 --test-track-max-age 5 --test-min-track-len 10
+```
+
 ### Paths
 
 All paths are defined in [`config.py`](config.py) and can be overridden with environment variables. Defaults are relative to the repository root.
