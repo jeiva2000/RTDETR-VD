@@ -60,6 +60,7 @@ git clone https://github.com/jeiva2000/RTDETR-VD
 cd RTDETR-VD
 pip install -r requirements.txt
 git clone https://github.com/JonathonLuiten/TrackEval   # evaluation
+git -C TrackEval apply ../patches/trackeval_numpy.patch  # numpy >= 1.24 compatibility (np.float/np.int removed)
 ```
 
 Install a `torch`/`torchvision` build that matches your CUDA version first (see the comments in `requirements.txt`).
@@ -84,13 +85,32 @@ python train_tracker.py --use-coord-time-embeds --use-cross-attn --emb-dim 128 \
     --triple-seed-train --triple-seeds 11 22 33
 ```
 
-To evaluate a trained tracker checkpoint without training, only `test_damages.npy` is needed (not the train/val caches). Use the same flags the checkpoint was trained with:
+### Reproducing the test results from a checkpoint
+
+To evaluate a trained tracker checkpoint without training, only `test_damages.npy` is needed (not the train/val caches). The detector is not required.
+
+1. Install as above (including the TrackEval patch).
+2. Download the evaluation package [LINK]: `test_damages.npy`, the checkpoint and `gt/` (the TrackEval ground truth and sequence map). Check the SHA-256 of each file against `SHA256SUMS`.
+3. Place the files:
+
+```bash
+mkdir -p preds checkpoints TrackEval/data/gt/mot_challenge
+cp test_damages.npy preds/
+cp mlp_queries_triplet_best.pt checkpoints/
+cp -r gt/* TrackEval/data/gt/mot_challenge/
+```
+
+4. Evaluate, using the same flags the checkpoint was trained with (checkpoint "l" shown here):
 
 ```bash
 python train_tracker.py --eval-ckpt checkpoints/mlp_queries_triplet_best.pt \
     --use-coord-time-embeds --use-cross-attn --use-cross-attn-mask --emb-dim 128 \
     --margin 3 --test-track-max-age 5 --test-min-track-len 10
 ```
+
+Expected result (`[trackeval][final]`): HOTA 47.676, DetA 37.995, AssA 60.562, MOTA 30.971, IDF1 54.633.
+
+Notes: the sequence map `damages-test.txt` lists 5 of the 6 test sequences (`VID_20260210_104922` is not evaluated), and `test_damages.npy` only contains detections for frames with annotated damage (the detector is not run on the other frames).
 
 ### Paths
 
