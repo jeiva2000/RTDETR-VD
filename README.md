@@ -90,25 +90,25 @@ python train_tracker.py --use-coord-time-embeds --use-cross-attn --emb-dim 128 \
 To evaluate a trained tracker checkpoint without training, only `test_damages.npy` is needed (not the train/val caches). The detector is not required.
 
 1. Install as above (including the TrackEval patch).
-2. Download the evaluation package [LINK]: `test_damages.npy`, the checkpoint and `gt/` (the TrackEval ground truth and sequence map). Check the SHA-256 of each file against `SHA256SUMS`.
+2. Download the evaluation package (`test_damages.npy`, the checkpoint and `gt/`, the TrackEval ground truth and sequence map). The download link is provided through the [dataset request form](https://forms.gle/oFPwwhZofzhr8S27A). Check the SHA-256 of each file against `SHA256SUMS`.
 3. Place the files:
 
 ```bash
 mkdir -p preds checkpoints TrackEval/data/gt/mot_challenge
 cp test_damages.npy preds/
-cp mlp_queries_triplet_best.pt checkpoints/
+cp variante_r_seed11_best.pt checkpoints/
 cp -r gt/* TrackEval/data/gt/mot_challenge/
 ```
 
-4. Evaluate, using the same flags the checkpoint was trained with (checkpoint "l" shown here):
+4. Evaluate, using the same flags the checkpoint was trained with (variant r, seed 11, shown here):
 
 ```bash
-python train_tracker.py --eval-ckpt checkpoints/mlp_queries_triplet_best.pt \
+python train_tracker.py --eval-ckpt checkpoints/variante_r_seed11_best.pt \
     --use-coord-time-embeds --use-cross-attn --use-cross-attn-mask --emb-dim 128 \
     --margin 3 --test-track-max-age 5 --test-min-track-len 10
 ```
 
-Expected result (`[trackeval][final]`): HOTA 47.676, DetA 37.995, AssA 60.562, MOTA 30.971, IDF1 54.633.
+Expected result (`[trackeval][final]`): HOTA 47.347, DetA 37.712, AssA 60.055, MOTA 29.039, IDF1 54.261.
 
 Notes: the sequence map `damages-test.txt` lists 5 of the 6 test sequences (`VID_20260210_104922` is not evaluated), and `test_damages.npy` only contains detections for frames with annotated damage (the detector is not run on the other frames).
 
